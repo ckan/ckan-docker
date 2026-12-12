@@ -27,6 +27,7 @@ UWSGI_OPTS="--socket /tmp/uwsgi.sock \
             -p 2 -L -b 32768 --vacuum \
             ${UWSGI_HARAKIRI:+--harakiri $UWSGI_HARAKIRI}"
 
+save_cron_environment
 supervisord --configuration /etc/supervisord.d/ckan.conf
 # Start uwsgi as ckan while keeping the container runtime root for cron.
 if command -v runuser >/dev/null 2>&1; then

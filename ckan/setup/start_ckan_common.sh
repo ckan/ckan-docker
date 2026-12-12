@@ -45,6 +45,20 @@ set_extension_keys() {
     fi
 }
 
+# cron starts its jobs with an empty environment, and this deployment configures CKAN through it (the
+# envvars plugin). Save it for the crontab (/etc/cron.d/ckan-cron), readable by root only: it holds secrets.
+save_cron_environment() {
+    (umask 077 && python3 -c '
+import os, re, shlex
+for key in sorted(os.environ):
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+        print("export {}={}".format(key, shlex.quote(os.environ[key])))
+' > /opt/gdi/cron.env.tmp && mv /opt/gdi/cron.env.tmp /opt/gdi/cron.env) || {
+        echo "[cron] could not save the environment for the cron jobs...not starting CKAN."
+        exit 1
+    }
+}
+
 # Generate the dataset schema for the enabled metadata profiles (GDI_METADATA_PROFILES,
 # GDI_METADATA_MAIN_PROFILE) and point CKAN at it. This must run before prerun.py: prerun loads
 # CKAN, and with it the schema that scheming is configured with.

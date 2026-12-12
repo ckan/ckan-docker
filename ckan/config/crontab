@@ -1,11 +1,13 @@
 # SPDX-FileCopyrightText: Stichting Health-RI
 #
 # SPDX-License-Identifier: AGPL-3.0-only
-# The output goes to the container log (PID 1's stdout): there is no mail transport, so cron would
-# otherwise drop it and a failing job would stay invisible.
+# /etc/cron.d format: the sixth field is the user. Jobs run as root only to load the container's environment,
+# which cron does not pass and the start saves to /opt/gdi/cron.env (root only: it holds secrets), and to write
+# to the container log (PID 1's stdout, which only root can open): there is no mail transport, so cron would
+# otherwise drop the output and a failing job would stay invisible. The job itself runs as ckan.
 # Every replica has this crontab. cron_lock.py lets one replica per interval run a job (a Redis key with a ttl
 # shorter than the interval, see the script), so that replicas do not start the same harvest gather twice.
 # start a harvest gather every 15 minutes
-*/15 * * * * /usr/local/bin/python3 /opt/gdi/cron_lock.py --name harvester-run --ttl 600 -- /usr/local/bin/ckan -c /srv/app/ckan.ini harvester run >> /proc/1/fd/1 2>&1
+*/15 * * * * root . /opt/gdi/cron.env && exec /usr/sbin/runuser -u ckan -- /usr/local/bin/python3 /opt/gdi/cron_lock.py --name harvester-run --ttl 600 -- /usr/local/bin/ckan -c /srv/app/ckan.ini harvester run >> /proc/1/fd/1 2>&1
 # run harvest log cleanup weekly, every Sunday at 5 AM
-0 5 * * 0 /usr/local/bin/python3 /opt/gdi/cron_lock.py --name clean-harvest-log --ttl 3600 -- /usr/local/bin/ckan -c /srv/app/ckan.ini harvester clean-harvest-log >> /proc/1/fd/1 2>&1
+0 5 * * 0 root . /opt/gdi/cron.env && exec /usr/sbin/runuser -u ckan -- /usr/local/bin/python3 /opt/gdi/cron_lock.py --name clean-harvest-log --ttl 3600 -- /usr/local/bin/ckan -c /srv/app/ckan.ini harvester clean-harvest-log >> /proc/1/fd/1 2>&1

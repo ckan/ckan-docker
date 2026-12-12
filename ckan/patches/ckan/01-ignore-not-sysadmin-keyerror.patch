@@ -1,0 +1,19 @@
+Backport of ckan/ckan 33ed92dd9 (ckan/ckan#9523): ignore_not_sysadmin pops a key
+that may be absent. CKAN 2.11.7 runs it first on every extra's id, so a
+search-index rebuild (no sysadmin user) fails on every package with extras,
+harvest sources first: KeyError(('extras', 0, 'id')). Remove this patch once a
+CKAN 2.11 release includes the fix.
+
+diff --git a/ckan/logic/validators.py b/ckan/logic/validators.py
+index 635ef9dee11..a207d9c02ca 100644
+--- a/ckan/logic/validators.py
++++ b/ckan/logic/validators.py
+@@ -594,7 +594,7 @@ def ignore_not_sysadmin(key: FlattenKey, data: FlattenDataDict,
+     if ignore_auth or (user and authz.is_sysadmin(user)):
+         return
+ 
+-    data.pop(key)
++    data.pop(key, None)
+ 
+ 
+ def ignore_not_group_admin(key: FlattenKey, data: FlattenDataDict,

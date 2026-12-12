@@ -39,8 +39,10 @@ def redis_from_ini(ini_path):
     options = parser["app:main"]
 
     def setting(key, default=None):
-        # The envvars plugin maps ckan.harvest.mq.hostname to CKAN__HARVEST__MQ__HOSTNAME, and the environment wins
-        return os.environ.get(key.upper().replace(".", "__")) or options.get(key, default)
+        # The envvars plugin maps ckan.harvest.mq.hostname to CKAN__HARVEST__MQ__HOSTNAME, and the environment wins,
+        # also when it sets an empty value (e.g. no password): the ini only fills in a variable that is absent
+        name = key.upper().replace(".", "__")
+        return os.environ[name] if name in os.environ else options.get(key, default)
 
     return redis.Redis(
         host=setting("ckan.harvest.mq.hostname", "localhost"),

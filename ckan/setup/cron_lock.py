@@ -12,8 +12,9 @@ they skip it and exit 0. The key expires after `--ttl` seconds and is not delete
 so a replica whose clock is a few seconds late does not run the job again. Choose a ttl shorter than the
 interval of the job and longer than the clock difference between replicas.
 
-The Redis is the one of the harvest queues, read from `ckan.harvest.mq.*` in the CKAN ini: cron does not
-have the environment of the container. A Redis that cannot be reached stops the job (exit 1), because
+The Redis is the one of the harvest queues: `ckan.harvest.mq.*`, from the environment in the envvars plugin's
+naming (`CKAN__HARVEST__MQ__HOSTNAME`, ...) when it is set there, else from the CKAN ini. The crontab loads the
+container's environment, which the start saves to /opt/gdi/cron.env. A Redis that cannot be reached stops the job (exit 1), because
 a job that runs unlocked is the race this script prevents, and the harvest queues need that Redis anyway.
 With a single replica the lock is always free and the command always runs.
 """
@@ -36,11 +37,18 @@ def redis_from_ini(ini_path):
     if not parser.read(ini_path):
         raise RuntimeError("cannot read {}".format(ini_path))
     options = parser["app:main"]
+
+    def setting(key, default=None):
+        # The envvars plugin maps ckan.harvest.mq.hostname to CKAN__HARVEST__MQ__HOSTNAME, and the environment wins,
+        # also when it sets an empty value (e.g. no password): the ini only fills in a variable that is absent
+        name = key.upper().replace(".", "__")
+        return os.environ[name] if name in os.environ else options.get(key, default)
+
     return redis.Redis(
-        host=options.get("ckan.harvest.mq.hostname", "localhost"),
-        port=int(options.get("ckan.harvest.mq.port", "6379")),
-        db=int(options.get("ckan.harvest.mq.redis_db", "0")),
-        password=options.get("ckan.harvest.mq.password") or None,
+        host=setting("ckan.harvest.mq.hostname", "localhost"),
+        port=int(setting("ckan.harvest.mq.port", "6379")),
+        db=int(setting("ckan.harvest.mq.redis_db", "0")),
+        password=setting("ckan.harvest.mq.password") or None,
         socket_connect_timeout=5,
         socket_timeout=5,
     )

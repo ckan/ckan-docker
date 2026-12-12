@@ -93,7 +93,6 @@ COPY config/crontab /etc/cron.d/ckan-cron
 # Outside /srv/app and /usr/local: the dev volumes cover those paths, so an updated script would not reach them.
 COPY setup/cron_lock.py /opt/gdi/cron_lock.py
 
-RUN crontab -u ckan /etc/cron.d/ckan-cron
 
 COPY --chown=ckan-sys:ckan-sys docker-entrypoint.d/* /docker-entrypoint.d/
 COPY --chown=ckan-sys:ckan-sys patches ${APP_DIR}/patches
